@@ -1,0 +1,8 @@
+/rtccheck
+*.test
+*.out
+.env
+.env.*
+!.env.example
+/token
+/token.json
