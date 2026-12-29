@@ -24,7 +24,9 @@ Loopback creates two peer connections in one process, exchanges SDP and ICE, the
 
 `livekit-subscribe` joins with auto-subscribe, waits for remote tracks, and reports the media it receives using WebRTC inbound stats. It requires a `subscribe` token.
 
-The token helper signs a room-scoped JWT: `publish` can publish camera/microphone tracks only, and `subscribe` can subscribe only. The receiver-report loss and received counts are derived from the latest cumulative report, so they are approximate.
+LiveKit URLs must use `wss://`; `ws://` is accepted only for localhost or a loopback IP during local development. Prefer `LIVEKIT_API_SECRET` for token generation: secrets passed as command-line flags may be visible in process listings or shell history. Generated JWTs are printed to stdout, so avoid logging or recording that output. Token lifetime is limited to 24 hours.
+
+The token helper signs a room-scoped JWT: `publish` can publish camera/microphone tracks only, and `subscribe` can subscribe only. The receiver-report loss and received counts are derived from the latest cumulative report, so they are approximate. Report duration and rates use the observed media window; bitrate is based on RTP payload bytes and excludes transport overhead. The two LiveKit commands can be run as separate participants in one room, but rtccheck does not currently orchestrate or correlate them into a single end-to-end result.
 
 ## Caveats
 

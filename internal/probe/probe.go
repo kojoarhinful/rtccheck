@@ -135,6 +135,7 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 			delay:         opts.Delay,
 			jitter:        opts.Jitter,
 			bandwidthKbps: opts.BandwidthKbps,
+			cancel:        ctx.Done(),
 		})
 	}
 	registry.Add(countingFactory{counters: counters})
@@ -312,6 +313,7 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 		}(sender)
 	}
 
+	measurementStart := time.Now()
 	sendCtx, cancelSend := context.WithTimeout(ctx, opts.Duration)
 	defer cancelSend()
 
@@ -366,6 +368,9 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	}
 	for err := range errCh {
 		report.Errors = append(report.Errors, err.Error())
+	}
+	if elapsed := time.Since(measurementStart); elapsed > 0 {
+		report.DurationMs = float64(elapsed.Milliseconds())
 	}
 	if mediaFailed {
 		report.Errors = append(report.Errors, "connection failed during media")
@@ -464,7 +469,10 @@ func finishLoopback(report Report, counters map[string]*streamCounter, offerer, 
 		}
 	}
 
-	elapsed := opts.Duration
+	elapsed := time.Duration(report.DurationMs * float64(time.Millisecond))
+	if elapsed <= 0 {
+		elapsed = opts.Duration
+	}
 	for _, kind := range streamKinds(opts.Video, opts.Audio) {
 		counter := counters[kind]
 		a := aggs[kind]

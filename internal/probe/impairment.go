@@ -14,6 +14,7 @@ type impairmentFactory struct {
 	delay         time.Duration
 	jitter        time.Duration
 	bandwidthKbps float64
+	cancel        <-chan struct{}
 }
 
 func (f impairmentFactory) NewInterceptor(string) (interceptor.Interceptor, error) {
@@ -22,6 +23,7 @@ func (f impairmentFactory) NewInterceptor(string) (interceptor.Interceptor, erro
 		delay:         f.delay,
 		jitter:        f.jitter,
 		bandwidthKbps: f.bandwidthKbps,
+		cancel:        f.cancel,
 		rng:           rand.New(rand.NewSource(time.Now().UnixNano())),
 	}, nil
 }
@@ -32,6 +34,7 @@ type impairmentInterceptor struct {
 	delay         time.Duration
 	jitter        time.Duration
 	bandwidthKbps float64
+	cancel        <-chan struct{}
 
 	mu     sync.Mutex
 	rng    *rand.Rand
@@ -45,10 +48,14 @@ func (i *impairmentInterceptor) BindLocalStream(_ *interceptor.StreamInfo, write
 			return len(payload), nil
 		}
 		if delay := i.packetDelay(); delay > 0 {
-			time.Sleep(delay)
+			if !i.wait(delay) {
+				return len(payload), nil
+			}
 		}
 		if i.bandwidthKbps > 0 {
-			i.throttle(len(payload) + 12)
+			if !i.throttle(len(payload) + 12) {
+				return len(payload), nil
+			}
 		}
 		return writer.Write(header, payload, attributes)
 	})
@@ -73,7 +80,7 @@ func (i *impairmentInterceptor) packetDelay() time.Duration {
 	return delay
 }
 
-func (i *impairmentInterceptor) throttle(size int) {
+func (i *impairmentInterceptor) throttle(size int) bool {
 	rate := i.bandwidthKbps * 1000 / 8
 	burst := rate * 0.05
 	if burst < 1500 {
@@ -95,10 +102,28 @@ func (i *impairmentInterceptor) throttle(size int) {
 	if i.tokens >= need {
 		i.tokens -= need
 		i.mu.Unlock()
-		return
+		return true
 	}
 	wait := time.Duration((need - i.tokens) / rate * float64(time.Second))
 	i.tokens -= need
 	i.mu.Unlock()
-	time.Sleep(wait)
+	return i.wait(wait)
+}
+
+func (i *impairmentInterceptor) wait(d time.Duration) bool {
+	if d <= 0 {
+		return true
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	if i.cancel == nil {
+		<-t.C
+		return true
+	}
+	select {
+	case <-t.C:
+		return true
+	case <-i.cancel:
+		return false
+	}
 }

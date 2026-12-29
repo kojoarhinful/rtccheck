@@ -36,6 +36,29 @@ func TestRunLiveKitValidation(t *testing.T) {
 	}
 }
 
+func TestNormalizeLiveKitURLPolicy(t *testing.T) {
+	cases := []struct {
+		url     string
+		wantErr bool
+	}{
+		{"wss://media.example.com", false},
+		{"ws://localhost:7880", false},
+		{"ws://127.0.0.1:7880", false},
+		{"ws://media.example.com", true},
+		{"https://media.example.com", true},
+		{"wss://user:pass@media.example.com", true},
+		{"wss://media.example.com/?token=x", true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.url, func(t *testing.T) {
+			_, err := normalizeLiveKitOptions(LiveKitOptions{URL: tc.url, Token: "t", Video: true})
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("error = %v, wantErr = %t", err, tc.wantErr)
+			}
+		})
+	}
+}
+
 func TestRunLoopback(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

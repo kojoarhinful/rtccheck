@@ -12,6 +12,7 @@ import (
 const (
 	RolePublish   = "publish"
 	RoleSubscribe = "subscribe"
+	MaxValidFor   = 24 * time.Hour
 )
 
 type Options struct {
@@ -35,6 +36,8 @@ func Mint(opts Options) (string, error) {
 		return "", errors.New("identity is required")
 	case opts.ValidFor <= 0:
 		return "", errors.New("valid-for must be greater than zero")
+	case opts.ValidFor > MaxValidFor:
+		return "", fmt.Errorf("valid-for must not exceed %s", MaxValidFor)
 	}
 
 	role := opts.Role

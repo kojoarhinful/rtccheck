@@ -88,6 +88,17 @@ func TestRunLiveKitTokenValidation(t *testing.T) {
 	})
 }
 
+func TestLiveKitTokenHelpDoesNotExposeSecret(t *testing.T) {
+	t.Setenv("LIVEKIT_API_SECRET", "secret-that-must-not-appear")
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"livekit-token", "--help"}, &stdout, &stderr); code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if strings.Contains(stderr.String(), "secret-that-must-not-appear") || strings.Contains(stdout.String(), "secret-that-must-not-appear") {
+		t.Fatal("help output exposed LIVEKIT_API_SECRET")
+	}
+}
+
 func TestRunLiveKitValidation(t *testing.T) {
 	t.Setenv("LIVEKIT_URL", "")
 	t.Setenv("LIVEKIT_TOKEN", "")

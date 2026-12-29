@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +30,17 @@ type LiveKitOptions struct {
 func normalizeLiveKitOptions(opts LiveKitOptions) (LiveKitOptions, error) {
 	if opts.URL == "" {
 		return opts, errors.New("LiveKit URL is required")
+	}
+	u, err := url.Parse(opts.URL)
+	if err != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		return opts, errors.New("LiveKit URL must be a valid ws:// or wss:// URL without credentials, query, or fragment")
+	}
+	local := strings.EqualFold(u.Hostname(), "localhost")
+	if ip := net.ParseIP(u.Hostname()); ip != nil && ip.IsLoopback() {
+		local = true
+	}
+	if u.Scheme != "wss" && !(u.Scheme == "ws" && local) {
+		return opts, errors.New("LiveKit URL must use wss:// (ws:// is allowed only for localhost or loopback IPs)")
 	}
 	if opts.Token == "" {
 		return opts, errors.New("LiveKit token is required")
@@ -154,6 +168,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		}
 	}
 
+	measurementStart := time.Now()
 	sendCtx, cancelSend := context.WithTimeout(ctx, opts.Duration)
 	defer cancelSend()
 
@@ -186,6 +201,9 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		}()
 	}
 	senders.Wait()
+	if elapsed := time.Since(measurementStart); elapsed > 0 {
+		report.DurationMs = float64(elapsed.Milliseconds())
+	}
 	close(errCh)
 	for err := range errCh {
 		report.Errors = append(report.Errors, err.Error())
@@ -238,7 +256,10 @@ func waitForFreshReports(ctx context.Context, counters map[string]*streamCounter
 
 func finishLiveKit(report Report, counters map[string]*streamCounter, pc *webrtc.PeerConnection, opts LiveKitOptions) Report {
 	report.LocalCandidate, report.RemoteCandidate = selectedCandidates(pc)
-	elapsed := opts.Duration
+	elapsed := time.Duration(report.DurationMs * float64(time.Millisecond))
+	if elapsed <= 0 {
+		elapsed = opts.Duration
+	}
 
 	width, height, hasDimensions := vp8Dimensions(vp8Keyframe)
 	for _, kind := range streamKinds(opts.Video, opts.Audio) {

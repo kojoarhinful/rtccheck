@@ -227,7 +227,7 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		role      = fs.String("role", token.RolePublish, "token role: publish or subscribe")
 		validFor  = fs.Duration("valid-for", time.Hour, "how long the token is valid")
 		apiKey    = fs.String("api-key", os.Getenv("LIVEKIT_API_KEY"), "LiveKit API key")
-		apiSecret = fs.String("api-secret", os.Getenv("LIVEKIT_API_SECRET"), "LiveKit API secret")
+		apiSecret = fs.String("api-secret", "", "LiveKit API secret (prefer LIVEKIT_API_SECRET)")
 		showVer   = fs.Bool("version", false, "print the version and exit")
 	)
 	fs.Usage = func() {
@@ -267,9 +267,16 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "rtccheck: --valid-for must be greater than zero")
 		return 2
 	}
+	if *validFor > token.MaxValidFor {
+		fmt.Fprintf(stderr, "rtccheck: --valid-for must not exceed %s\n", token.MaxValidFor)
+		return 2
+	}
 	if *apiKey == "" {
 		fmt.Fprintln(stderr, "rtccheck: --api-key or LIVEKIT_API_KEY is required")
 		return 2
+	}
+	if *apiSecret == "" {
+		*apiSecret = os.Getenv("LIVEKIT_API_SECRET")
 	}
 	if *apiSecret == "" {
 		fmt.Fprintln(stderr, "rtccheck: --api-secret or LIVEKIT_API_SECRET is required")

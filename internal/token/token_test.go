@@ -134,3 +134,13 @@ func TestMintValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestMintRejectsLifetimeOverMaximum(t *testing.T) {
+	_, err := Mint(Options{
+		APIKey: "test-key", APISecret: "test-secret", Room: "room-1",
+		Identity: "probe-1", ValidFor: MaxValidFor + time.Second,
+	})
+	if err == nil || !strings.Contains(err.Error(), "must not exceed") {
+		t.Fatalf("error = %v, want maximum lifetime error", err)
+	}
+}

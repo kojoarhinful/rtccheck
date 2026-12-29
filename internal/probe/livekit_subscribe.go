@@ -100,6 +100,7 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 		return finishSubscribe(report, counters, pc, opts), nil
 	}
 
+	measurementStart := time.Now()
 	timer := time.NewTimer(opts.Duration)
 	select {
 	case <-timer.C:
@@ -112,6 +113,9 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 	}
 
 	pc := room.LocalParticipant.GetSubscriberPeerConnection()
+	if elapsed := time.Since(measurementStart); elapsed > 0 {
+		report.DurationMs = float64(elapsed.Milliseconds())
+	}
 	return finishSubscribe(report, counters, pc, opts), nil
 }
 
@@ -205,7 +209,10 @@ func finishSubscribe(report Report, counters map[string]*streamCounter, pc *webr
 		}
 	}
 
-	elapsed := opts.Duration
+	elapsed := time.Duration(report.DurationMs * float64(time.Millisecond))
+	if elapsed <= 0 {
+		elapsed = opts.Duration
+	}
 	for _, kind := range streamKinds(opts.Video, opts.Audio) {
 		counter := counters[kind]
 		a := aggs[kind]
