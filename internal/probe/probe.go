@@ -164,6 +164,7 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	var (
 		videoTrack, audioTrack *webrtc.TrackLocalStaticSample
 		rtpSenders             []*webrtc.RTPSender
+		trackReaders           sync.WaitGroup
 	)
 	if opts.Video {
 		videoTrack, err = webrtc.NewTrackLocalStaticSample(
@@ -204,16 +205,17 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 		}()
 
 		kind := track.Kind().String()
+		trackReaders.Add(1)
 		counter, ok := counters[kind]
 		if !ok {
-			go drainTrack(track)
+			go func() { defer trackReaders.Done(); drainTrack(track) }()
 			return
 		}
 		counter.setCodec(track.Codec().MimeType)
 		if kind == "video" {
-			go readVideoTrack(track, counter)
+			go func() { defer trackReaders.Done(); readVideoTrack(track, counter) }()
 		} else {
-			go readAudioTrack(track, counter)
+			go func() { defer trackReaders.Done(); readAudioTrack(track, counter) }()
 		}
 	})
 
@@ -387,6 +389,10 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	if ctx.Err() != nil {
 		report.Errors = append(report.Errors, "canceled")
 	}
+	// Closing the receiver ends the RTP reader, which flushes the final
+	// complete video sample from samplebuilder before counters are reported.
+	_ = answerer.Close()
+	trackReaders.Wait()
 
 	return finishLoopback(report, counters, offerer, answerer, opts), nil
 }
@@ -486,10 +492,8 @@ func finishLoopback(report Report, counters map[string]*streamCounter, offerer, 
 		if local := uint32(counter.packets.Load()); local > received {
 			received = local
 		}
-		recvBytes := a.recvBytes
-		if local := counter.bytes.Load(); local > recvBytes {
-			recvBytes = local
-		}
+		// Both byte counters measure RTP payload bytes, excluding transport overhead.
+		recvBytes := counter.bytes.Load()
 
 		lost := a.lost
 		if sent > received {
@@ -648,6 +652,14 @@ func readVideoTrack(track *webrtc.TrackRemote, counter *streamCounter) {
 	for {
 		pkt, _, err := track.ReadRTP()
 		if err != nil {
+			sb.Flush()
+			for sample := sb.Pop(); sample != nil; sample = sb.Pop() {
+				counter.frames.Add(1)
+				if width, height, ok := vp8Dimensions(sample.Data); ok {
+					counter.width.Store(uint32(width))
+					counter.height.Store(uint32(height))
+				}
+			}
 			return
 		}
 		counter.packets.Add(1)

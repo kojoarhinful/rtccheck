@@ -24,6 +24,7 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 		FailOnLoss: opts.FailOnLoss,
 		Streams:    []StreamReport{},
 	}
+	runStarted := time.Now()
 	counters := map[string]*streamCounter{}
 	if opts.Video {
 		counters["video"] = &streamCounter{}
@@ -62,6 +63,7 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 		lksdk.WithConnectTimeout(10*time.Second),
 	)
 	if err != nil {
+		setReportDuration(&report, runStarted)
 		if ctx.Err() != nil {
 			report.Errors = append(report.Errors, "canceled")
 		} else {
@@ -76,12 +78,14 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 	kinds := streamKinds(opts.Video, opts.Audio)
 	waitForTracks(ctx, counters, kinds, disconnectCh, 10*time.Second)
 	if ctx.Err() != nil {
+		setReportDuration(&report, runStarted)
 		report.Errors = append(report.Errors, "canceled")
 		pc := room.LocalParticipant.GetSubscriberPeerConnection()
 		return finishSubscribe(report, counters, pc, opts), nil
 	}
 	select {
 	case <-disconnectCh:
+		setReportDuration(&report, runStarted)
 		report.Errors = append(report.Errors, "disconnected during media")
 		pc := room.LocalParticipant.GetSubscriberPeerConnection()
 		return finishSubscribe(report, counters, pc, opts), nil
@@ -96,6 +100,7 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 		}
 	}
 	if !anySeen {
+		setReportDuration(&report, runStarted)
 		pc := room.LocalParticipant.GetSubscriberPeerConnection()
 		return finishSubscribe(report, counters, pc, opts), nil
 	}
@@ -224,10 +229,8 @@ func finishSubscribe(report Report, counters map[string]*streamCounter, pc *webr
 		if local := uint32(counter.packets.Load()); local > received {
 			received = local
 		}
-		recvBytes := a.recvBytes
-		if local := counter.bytes.Load(); local > recvBytes {
-			recvBytes = local
-		}
+		// Use the local RTP reader counter consistently; it counts payload bytes.
+		recvBytes := counter.bytes.Load()
 		lost := a.lost
 		sent := received + lost
 		lossPercent := 0.0

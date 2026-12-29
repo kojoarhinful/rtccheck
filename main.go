@@ -227,7 +227,7 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		role      = fs.String("role", token.RolePublish, "token role: publish or subscribe")
 		validFor  = fs.Duration("valid-for", time.Hour, "how long the token is valid")
 		apiKey    = fs.String("api-key", os.Getenv("LIVEKIT_API_KEY"), "LiveKit API key")
-		apiSecret = fs.String("api-secret", "", "LiveKit API secret (prefer LIVEKIT_API_SECRET)")
+		apiSecret = os.Getenv("LIVEKIT_API_SECRET")
 		showVer   = fs.Bool("version", false, "print the version and exit")
 	)
 	fs.Usage = func() {
@@ -275,17 +275,14 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "rtccheck: --api-key or LIVEKIT_API_KEY is required")
 		return 2
 	}
-	if *apiSecret == "" {
-		*apiSecret = os.Getenv("LIVEKIT_API_SECRET")
-	}
-	if *apiSecret == "" {
-		fmt.Fprintln(stderr, "rtccheck: --api-secret or LIVEKIT_API_SECRET is required")
+	if apiSecret == "" {
+		fmt.Fprintln(stderr, "rtccheck: LIVEKIT_API_SECRET is required")
 		return 2
 	}
 
 	accessToken, err := token.Mint(token.Options{
 		APIKey:    *apiKey,
-		APISecret: *apiSecret,
+		APISecret: apiSecret,
 		Room:      *room,
 		Identity:  *identity,
 		Role:      *role,
@@ -351,7 +348,12 @@ func printReport(out io.Writer, report probe.Report) {
 	if report.Target != "" {
 		fmt.Fprintf(out, "target: %s\n", report.Target)
 	}
-	fmt.Fprintf(out, "duration: %s   fail on loss: %t\n", time.Duration(report.DurationMs)*time.Millisecond, report.FailOnLoss)
+	duration := time.Duration(report.DurationMs * float64(time.Millisecond))
+	if duration < time.Second {
+		fmt.Fprintf(out, "duration: %.1fms   fail on loss: %t\n", float64(duration.Microseconds())/1000, report.FailOnLoss)
+	} else {
+		fmt.Fprintf(out, "duration: %s   fail on loss: %t\n", duration.Round(time.Millisecond), report.FailOnLoss)
+	}
 
 	if report.Connected {
 		if report.ICEConnectedMs > 0 {

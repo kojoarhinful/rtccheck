@@ -59,8 +59,9 @@ func TestRunLiveKitTokenValidation(t *testing.T) {
 		{name: "invalid role", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1", "--role", "viewer"}, want: "--role must be publish or subscribe"},
 		{name: "unexpected argument", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1", "extra"}, want: `unexpected argument "extra"`},
 		{name: "zero valid for", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1", "--valid-for", "0s"}, want: "--valid-for must be greater than zero"},
-		{name: "missing api key", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1", "--api-secret", "s"}, want: "--api-key or LIVEKIT_API_KEY is required"},
-		{name: "missing api secret", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1", "--api-key", "k"}, want: "--api-secret or LIVEKIT_API_SECRET is required"},
+		{name: "missing api key", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1"}, want: "--api-key or LIVEKIT_API_KEY is required"},
+		{name: "api secret flag removed", args: []string{"livekit-token", "--api-secret", "s"}, want: "flag provided but not defined: -api-secret"},
+		{name: "missing api secret", args: []string{"livekit-token", "--room", "room-1", "--identity", "probe-1", "--api-key", "k"}, want: "LIVEKIT_API_SECRET is required"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

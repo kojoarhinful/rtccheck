@@ -67,6 +67,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		FailOnLoss: opts.FailOnLoss,
 		Streams:    []StreamReport{},
 	}
+	runStarted := time.Now()
 	counters := map[string]*streamCounter{}
 	if opts.Video {
 		counters["video"] = &streamCounter{}
@@ -91,6 +92,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		lksdk.WithIncludeDefaultInterceptors(true),
 	)
 	if err != nil {
+		setReportDuration(&report, runStarted)
 		if ctx.Err() != nil {
 			report.Errors = append(report.Errors, "canceled")
 		} else {
@@ -135,6 +137,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		})
 		if err != nil {
 			report.Errors = append(report.Errors, err.Error())
+			setReportDuration(&report, runStarted)
 			return report, nil
 		}
 	}
@@ -149,6 +152,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		})
 		if err != nil {
 			report.Errors = append(report.Errors, err.Error())
+			setReportDuration(&report, runStarted)
 			return report, nil
 		}
 	}
@@ -159,6 +163,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 		select {
 		case <-published.bindCh:
 		case <-bindCtx.Done():
+			setReportDuration(&report, runStarted)
 			if ctx.Err() != nil {
 				report.Errors = append(report.Errors, "canceled")
 			} else {
@@ -222,6 +227,10 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 
 	pc := room.LocalParticipant.GetPublisherPeerConnection()
 	return finishLiveKit(report, counters, pc, opts), nil
+}
+
+func setReportDuration(report *Report, start time.Time) {
+	report.DurationMs = float64(time.Since(start).Microseconds()) / 1000
 }
 
 const liveKitReportMaxAge = 3 * time.Second
