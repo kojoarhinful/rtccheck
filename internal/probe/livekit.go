@@ -19,12 +19,13 @@ import (
 )
 
 type LiveKitOptions struct {
-	URL        string
-	Token      string
-	Duration   time.Duration
-	Video      bool
-	Audio      bool
-	FailOnLoss bool
+	URL         string
+	Token       string
+	Duration    time.Duration
+	Video       bool
+	Audio       bool
+	FailOnLoss  bool
+	onConnected func()
 }
 
 func normalizeLiveKitOptions(opts LiveKitOptions) (LiveKitOptions, error) {
@@ -103,6 +104,9 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 	defer room.Disconnect()
 	report.Connected = true
 	report.ConnectedMs = sinceMS(start)
+	if opts.onConnected != nil {
+		opts.onConnected()
+	}
 
 	type publishedTrack struct {
 		kind   string
@@ -207,7 +211,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 	}
 	senders.Wait()
 	if elapsed := time.Since(measurementStart); elapsed > 0 {
-		report.DurationMs = float64(elapsed.Milliseconds())
+		report.DurationMs = float64(elapsed.Microseconds()) / 1000
 	}
 	close(errCh)
 	for err := range errCh {

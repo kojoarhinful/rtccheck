@@ -35,23 +35,34 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 
 	disconnectCh := make(chan struct{})
 	var disconnectOnce sync.Once
+	var trackReaders sync.WaitGroup
+	var readersMu sync.Mutex
+	readersStopping := false
 	callback := lksdk.NewRoomCallback()
 	callback.OnDisconnected = func() {
 		disconnectOnce.Do(func() { close(disconnectCh) })
 	}
 	callback.OnTrackSubscribed = func(track *webrtc.TrackRemote, _ *lksdk.RemoteTrackPublication, _ *lksdk.RemoteParticipant) {
+		readersMu.Lock()
+		if readersStopping {
+			readersMu.Unlock()
+			go drainTrack(track)
+			return
+		}
+		trackReaders.Add(1)
+		readersMu.Unlock()
 		kind := track.Kind().String()
 		counter, ok := counters[kind]
 		if !ok {
-			go drainTrack(track)
+			go func() { defer trackReaders.Done(); drainTrack(track) }()
 			return
 		}
 		counter.trackSeen.Store(true)
 		counter.setCodec(track.Codec().MimeType)
 		if kind == "video" {
-			go readVideoTrack(track, counter)
+			go func() { defer trackReaders.Done(); readVideoTrack(track, counter) }()
 		} else {
-			go readAudioTrack(track, counter)
+			go func() { defer trackReaders.Done(); readAudioTrack(track, counter) }()
 		}
 	}
 
@@ -72,14 +83,25 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 		return report, nil
 	}
 	defer room.Disconnect()
+	stopReaders := func() {
+		readersMu.Lock()
+		readersStopping = true
+		readersMu.Unlock()
+		room.Disconnect()
+		trackReaders.Wait()
+	}
 	report.Connected = true
 	report.ConnectedMs = sinceMS(start)
+	if opts.onConnected != nil {
+		opts.onConnected()
+	}
 
 	kinds := streamKinds(opts.Video, opts.Audio)
 	waitForTracks(ctx, counters, kinds, disconnectCh, 10*time.Second)
 	if ctx.Err() != nil {
 		setReportDuration(&report, runStarted)
 		report.Errors = append(report.Errors, "canceled")
+		stopReaders()
 		pc := room.LocalParticipant.GetSubscriberPeerConnection()
 		return finishSubscribe(report, counters, pc, opts), nil
 	}
@@ -87,6 +109,7 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 	case <-disconnectCh:
 		setReportDuration(&report, runStarted)
 		report.Errors = append(report.Errors, "disconnected during media")
+		stopReaders()
 		pc := room.LocalParticipant.GetSubscriberPeerConnection()
 		return finishSubscribe(report, counters, pc, opts), nil
 	default:
@@ -101,6 +124,7 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 	}
 	if !anySeen {
 		setReportDuration(&report, runStarted)
+		stopReaders()
 		pc := room.LocalParticipant.GetSubscriberPeerConnection()
 		return finishSubscribe(report, counters, pc, opts), nil
 	}
@@ -119,8 +143,9 @@ func RunLiveKitSubscribe(ctx context.Context, opts LiveKitOptions) (Report, erro
 
 	pc := room.LocalParticipant.GetSubscriberPeerConnection()
 	if elapsed := time.Since(measurementStart); elapsed > 0 {
-		report.DurationMs = float64(elapsed.Milliseconds())
+		report.DurationMs = float64(elapsed.Microseconds()) / 1000
 	}
+	stopReaders()
 	return finishSubscribe(report, counters, pc, opts), nil
 }
 

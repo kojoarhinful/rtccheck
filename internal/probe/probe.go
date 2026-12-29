@@ -103,6 +103,7 @@ func (c *streamCounter) codecValue() string {
 }
 
 func RunLoopback(ctx context.Context, opts Options) (Report, error) {
+	runStarted := time.Now()
 	if opts.Duration <= 0 {
 		opts.Duration = 5 * time.Second
 	}
@@ -165,6 +166,8 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 		videoTrack, audioTrack *webrtc.TrackLocalStaticSample
 		rtpSenders             []*webrtc.RTPSender
 		trackReaders           sync.WaitGroup
+		readerMu               sync.Mutex
+		readersStopping        bool
 	)
 	if opts.Video {
 		videoTrack, err = webrtc.NewTrackLocalStaticSample(
@@ -205,7 +208,14 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 		}()
 
 		kind := track.Kind().String()
+		readerMu.Lock()
+		if readersStopping {
+			readerMu.Unlock()
+			go drainTrack(track)
+			return
+		}
 		trackReaders.Add(1)
+		readerMu.Unlock()
 		counter, ok := counters[kind]
 		if !ok {
 			go func() { defer trackReaders.Done(); drainTrack(track) }()
@@ -275,13 +285,16 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	case <-failedCh:
 		report.Errors = append(report.Errors, "connection failed during ICE")
 		iceTimer.Stop()
+		setReportDuration(&report, runStarted)
 		return finishLoopback(report, counters, offerer, answerer, opts), nil
 	case <-ctx.Done():
 		iceTimer.Stop()
 		report.Errors = append(report.Errors, "canceled")
+		setReportDuration(&report, runStarted)
 		return finishLoopback(report, counters, offerer, answerer, opts), nil
 	case <-iceTimer.C:
 		report.Errors = append(report.Errors, "timed out waiting for ICE")
+		setReportDuration(&report, runStarted)
 		return finishLoopback(report, counters, offerer, answerer, opts), nil
 	}
 	iceTimer.Stop()
@@ -294,13 +307,16 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	case <-failedCh:
 		report.Errors = append(report.Errors, "connection failed during DTLS")
 		connectTimer.Stop()
+		setReportDuration(&report, runStarted)
 		return finishLoopback(report, counters, offerer, answerer, opts), nil
 	case <-ctx.Done():
 		connectTimer.Stop()
 		report.Errors = append(report.Errors, "canceled")
+		setReportDuration(&report, runStarted)
 		return finishLoopback(report, counters, offerer, answerer, opts), nil
 	case <-connectTimer.C:
 		report.Errors = append(report.Errors, "timed out waiting for connection")
+		setReportDuration(&report, runStarted)
 		return finishLoopback(report, counters, offerer, answerer, opts), nil
 	}
 	connectTimer.Stop()
@@ -372,7 +388,7 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 		report.Errors = append(report.Errors, err.Error())
 	}
 	if elapsed := time.Since(measurementStart); elapsed > 0 {
-		report.DurationMs = float64(elapsed.Milliseconds())
+		report.DurationMs = float64(elapsed.Microseconds()) / 1000
 	}
 	if mediaFailed {
 		report.Errors = append(report.Errors, "connection failed during media")
@@ -392,6 +408,9 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	// Closing the receiver ends the RTP reader, which flushes the final
 	// complete video sample from samplebuilder before counters are reported.
 	_ = answerer.Close()
+	readerMu.Lock()
+	readersStopping = true
+	readerMu.Unlock()
 	trackReaders.Wait()
 
 	return finishLoopback(report, counters, offerer, answerer, opts), nil

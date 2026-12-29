@@ -24,9 +24,11 @@ Loopback creates two peer connections in one process, exchanges SDP and ICE, the
 
 `livekit-subscribe` joins with auto-subscribe, waits for remote tracks, and reports the media it receives using WebRTC inbound stats. It requires a `subscribe` token.
 
+An opt-in publisher-to-subscriber integration test is available with a running LiveKit server. Set `RTCCHECK_LIVEKIT_URL`, `RTCCHECK_LIVEKIT_API_KEY`, and `RTCCHECK_LIVEKIT_API_SECRET`, then run `go test ./internal/probe -run TestLiveKitEndToEnd -count=1`.
+
 LiveKit URLs must use `wss://`; `ws://` is accepted only for localhost or a loopback IP during local development. Token generation reads the API secret from `LIVEKIT_API_SECRET`; generated JWTs are printed to stdout, so avoid logging or recording that output. Token lifetime is limited to 24 hours.
 
-The token helper signs a room-scoped JWT: `publish` can publish camera/microphone tracks only, and `subscribe` can subscribe only. The receiver-report loss and received counts are derived from the latest cumulative report, so they are approximate. Byte counters and bitrate use RTP payload bytes, excluding RTP/UDP/IP and other transport overhead. Report duration uses the observed run window, including setup time on early failures. The two LiveKit commands can be run as separate participants in one room, but rtccheck does not currently orchestrate or correlate them into a single end-to-end result.
+The token helper signs a room-scoped JWT: `publish` can publish camera/microphone tracks only, and `subscribe` can subscribe only. The receiver-report loss and received counts are derived from the latest cumulative report, so they are approximate. Byte counters and bitrate use RTP payload bytes, excluding RTP/UDP/IP and other transport overhead. On a successful run, duration is the media measurement window; if a run fails before media starts, duration is total elapsed time through the failure. The standalone `livekit` and `livekit-subscribe` commands run independently. The opt-in `TestLiveKitEndToEnd` integration test coordinates both participants and verifies that the subscriber receives media published through the room.
 
 ## Caveats
 
