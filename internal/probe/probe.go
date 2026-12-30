@@ -172,7 +172,7 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	if opts.Video {
 		videoTrack, err = webrtc.NewTrackLocalStaticSample(
 			webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeVP8, ClockRate: 90000},
-			"video", "rtccheck",
+			"video", "rtcping",
 		)
 		if err != nil {
 			return report, fmt.Errorf("create video track: %w", err)
@@ -186,7 +186,7 @@ func RunLoopback(ctx context.Context, opts Options) (Report, error) {
 	if opts.Audio {
 		audioTrack, err = webrtc.NewTrackLocalStaticSample(
 			webrtc.RTPCodecCapability{MimeType: webrtc.MimeTypeOpus, ClockRate: 48000, Channels: 2},
-			"audio", "rtccheck",
+			"audio", "rtcping",
 		)
 		if err != nil {
 			return report, fmt.Errorf("create audio track: %w", err)

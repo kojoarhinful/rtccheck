@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/kojoarhinful/rtccheck/internal/token"
+	"github.com/kojoarhinful/rtcping/internal/token"
 )
 
 func TestFinishLiveKitRequiresReceiverReport(t *testing.T) {
@@ -59,17 +59,17 @@ func TestFinishLiveKitRequiresReceiverReport(t *testing.T) {
 }
 
 // TestLiveKitEndToEnd is opt-in because it requires a running LiveKit server.
-// Set RTCCHECK_LIVEKIT_URL, RTCCHECK_LIVEKIT_API_KEY, and
-// RTCCHECK_LIVEKIT_API_SECRET to enable it.
+// Set RTCPING_LIVEKIT_URL, RTCPING_LIVEKIT_API_KEY, and
+// RTCPING_LIVEKIT_API_SECRET to enable it.
 func TestLiveKitEndToEnd(t *testing.T) {
-	url := os.Getenv("RTCCHECK_LIVEKIT_URL")
-	apiKey := os.Getenv("RTCCHECK_LIVEKIT_API_KEY")
-	apiSecret := os.Getenv("RTCCHECK_LIVEKIT_API_SECRET")
+	url := os.Getenv("RTCPING_LIVEKIT_URL")
+	apiKey := os.Getenv("RTCPING_LIVEKIT_API_KEY")
+	apiSecret := os.Getenv("RTCPING_LIVEKIT_API_SECRET")
 	if url == "" || apiKey == "" || apiSecret == "" {
-		t.Skip("set RTCCHECK_LIVEKIT_URL, RTCCHECK_LIVEKIT_API_KEY, and RTCCHECK_LIVEKIT_API_SECRET to run LiveKit end-to-end test")
+		t.Skip("set RTCPING_LIVEKIT_URL, RTCPING_LIVEKIT_API_KEY, and RTCPING_LIVEKIT_API_SECRET to run LiveKit end-to-end test")
 	}
 
-	room := fmt.Sprintf("rtccheck-e2e-%d", time.Now().UnixNano())
+	room := fmt.Sprintf("rtcping-e2e-%d", time.Now().UnixNano())
 	mint := func(identity, role string) string {
 		t.Helper()
 		value, err := token.Mint(token.Options{

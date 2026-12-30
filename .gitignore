@@ -1,4 +1,4 @@
-/rtccheck
+/rtcping
 *.test
 *.out
 .env

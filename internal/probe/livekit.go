@@ -134,7 +134,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 			MimeType:  webrtc.MimeTypeVP8,
 			ClockRate: 90000,
 		}, &lksdk.TrackPublicationOptions{
-			Name:        "rtccheck-video",
+			Name:        "rtcping-video",
 			Source:      livekit.TrackSource_CAMERA,
 			VideoWidth:  320,
 			VideoHeight: 240,
@@ -151,7 +151,7 @@ func RunLiveKit(ctx context.Context, opts LiveKitOptions) (Report, error) {
 			ClockRate: 48000,
 			Channels:  2,
 		}, &lksdk.TrackPublicationOptions{
-			Name:   "rtccheck-audio",
+			Name:   "rtcping-audio",
 			Source: livekit.TrackSource_MICROPHONE,
 		})
 		if err != nil {

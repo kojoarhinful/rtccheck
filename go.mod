@@ -1,4 +1,4 @@
-module github.com/kojoarhinful/rtccheck
+module github.com/kojoarhinful/rtcping
 
 go 1.26.8
 

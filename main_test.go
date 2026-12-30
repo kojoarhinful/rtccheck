@@ -11,7 +11,7 @@ func TestRunVersion(t *testing.T) {
 	if code := run([]string{"--version"}, &stdout, &stderr); code != 0 {
 		t.Fatalf("exit code = %d, want 0", code)
 	}
-	if got, want := strings.TrimSpace(stdout.String()), "rtccheck "+version; got != want {
+	if got, want := strings.TrimSpace(stdout.String()), "rtcping "+version; got != want {
 		t.Fatalf("stdout = %q, want %q", got, want)
 	}
 }

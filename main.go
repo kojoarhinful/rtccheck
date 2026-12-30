@@ -14,8 +14,8 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/kojoarhinful/rtccheck/internal/probe"
-	"github.com/kojoarhinful/rtccheck/internal/token"
+	"github.com/kojoarhinful/rtcping/internal/probe"
+	"github.com/kojoarhinful/rtcping/internal/token"
 )
 
 const version = "0.1.0"
@@ -40,7 +40,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 			return 0
 		}
 		if !strings.HasPrefix(args[0], "-") {
-			fmt.Fprintf(stderr, "rtccheck: unknown command %q\n", args[0])
+			fmt.Fprintf(stderr, "rtcping: unknown command %q\n", args[0])
 			return 2
 		}
 	}
@@ -49,11 +49,11 @@ func run(args []string, stdout, stderr io.Writer) int {
 
 func printUsage(out io.Writer) {
 	fmt.Fprintln(out, "Usage:")
-	fmt.Fprintln(out, "  rtccheck [flags]")
-	fmt.Fprintln(out, "  rtccheck loopback [flags]")
-	fmt.Fprintln(out, "  rtccheck livekit --url URL --token TOKEN [flags]")
-	fmt.Fprintln(out, "  rtccheck livekit-subscribe --url URL --token TOKEN [flags]")
-	fmt.Fprintln(out, "  rtccheck livekit-token --room ROOM --identity IDENTITY [flags]")
+	fmt.Fprintln(out, "  rtcping [flags]")
+	fmt.Fprintln(out, "  rtcping loopback [flags]")
+	fmt.Fprintln(out, "  rtcping livekit --url URL --token TOKEN [flags]")
+	fmt.Fprintln(out, "  rtcping livekit-subscribe --url URL --token TOKEN [flags]")
+	fmt.Fprintln(out, "  rtcping livekit-token --room ROOM --identity IDENTITY [flags]")
 	fmt.Fprintln(out)
 	fmt.Fprintln(out, "Commands:")
 	fmt.Fprintln(out, "  loopback           two-peer local WebRTC probe (default)")
@@ -61,7 +61,7 @@ func printUsage(out io.Writer) {
 	fmt.Fprintln(out, "  livekit-subscribe  join a LiveKit room and report subscribed media")
 	fmt.Fprintln(out, "  livekit-token      mint a LiveKit token from API key and secret")
 	fmt.Fprintln(out)
-	fmt.Fprintln(out, `Run "rtccheck <command> --help" for command flags.`)
+	fmt.Fprintln(out, `Run "rtcping <command> --help" for command flags.`)
 }
 
 func runLoopback(args []string, stdout, stderr io.Writer) int {
@@ -80,8 +80,8 @@ func runLoopback(args []string, stdout, stderr io.Writer) int {
 		showVer   = fs.Bool("version", false, "print the version and exit")
 	)
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "Usage: rtccheck loopback [flags]")
-		fmt.Fprintln(fs.Output(), "       rtccheck [flags]")
+		fmt.Fprintln(fs.Output(), "Usage: rtcping loopback [flags]")
+		fmt.Fprintln(fs.Output(), "       rtcping [flags]")
 		fmt.Fprintln(fs.Output())
 		fmt.Fprintln(fs.Output(), "Runs a two-peer WebRTC loopback probe with synthetic video and audio.")
 		fmt.Fprintln(fs.Output())
@@ -94,19 +94,19 @@ func runLoopback(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "rtccheck: unexpected argument %q\n", fs.Arg(0))
+		fmt.Fprintf(stderr, "rtcping: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	if *showVer {
-		fmt.Fprintf(stdout, "rtccheck %s\n", version)
+		fmt.Fprintf(stdout, "rtcping %s\n", version)
 		return 0
 	}
 	if err := validateFlags(*duration, !*noVideo, !*noAudio); err != nil {
-		fmt.Fprintf(stderr, "rtccheck: %v\n", err)
+		fmt.Fprintf(stderr, "rtcping: %v\n", err)
 		return 2
 	}
 	if err := validateImpairment(*loss, *delay, *jitter, *bandwidth); err != nil {
-		fmt.Fprintf(stderr, "rtccheck: %v\n", err)
+		fmt.Fprintf(stderr, "rtcping: %v\n", err)
 		return 2
 	}
 
@@ -125,7 +125,7 @@ func runLoopback(args []string, stdout, stderr io.Writer) int {
 	})
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
-			fmt.Fprintf(stderr, "rtccheck: %v\n", err)
+			fmt.Fprintf(stderr, "rtcping: %v\n", err)
 		}
 		return 1
 	}
@@ -154,7 +154,7 @@ func runLiveKitProbe(command string, subscribe bool, args []string, stdout, stde
 		showVer  = fs.Bool("version", false, "print the version and exit")
 	)
 	fs.Usage = func() {
-		fmt.Fprintf(fs.Output(), "Usage: rtccheck %s --url URL --token TOKEN [flags]\n", command)
+		fmt.Fprintf(fs.Output(), "Usage: rtcping %s --url URL --token TOKEN [flags]\n", command)
 		fmt.Fprintln(fs.Output())
 		if subscribe {
 			fmt.Fprintln(fs.Output(), "Joins a LiveKit room, subscribes to remote tracks, and reports media stats.")
@@ -171,23 +171,23 @@ func runLiveKitProbe(command string, subscribe bool, args []string, stdout, stde
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "rtccheck: unexpected argument %q\n", fs.Arg(0))
+		fmt.Fprintf(stderr, "rtcping: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	if *showVer {
-		fmt.Fprintf(stdout, "rtccheck %s\n", version)
+		fmt.Fprintf(stdout, "rtcping %s\n", version)
 		return 0
 	}
 	if err := validateFlags(*duration, !*noVideo, !*noAudio); err != nil {
-		fmt.Fprintf(stderr, "rtccheck: %v\n", err)
+		fmt.Fprintf(stderr, "rtcping: %v\n", err)
 		return 2
 	}
 	if *url == "" {
-		fmt.Fprintln(stderr, "rtccheck: --url or LIVEKIT_URL is required")
+		fmt.Fprintln(stderr, "rtcping: --url or LIVEKIT_URL is required")
 		return 2
 	}
 	if *token == "" {
-		fmt.Fprintln(stderr, "rtccheck: --token or LIVEKIT_TOKEN is required")
+		fmt.Fprintln(stderr, "rtcping: --token or LIVEKIT_TOKEN is required")
 		return 2
 	}
 
@@ -211,7 +211,7 @@ func runLiveKitProbe(command string, subscribe bool, args []string, stdout, stde
 	}
 	if err != nil {
 		if !errors.Is(err, context.Canceled) {
-			fmt.Fprintf(stderr, "rtccheck: %v\n", err)
+			fmt.Fprintf(stderr, "rtcping: %v\n", err)
 		}
 		return 1
 	}
@@ -231,7 +231,7 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		showVer   = fs.Bool("version", false, "print the version and exit")
 	)
 	fs.Usage = func() {
-		fmt.Fprintln(fs.Output(), "Usage: rtccheck livekit-token --room ROOM --identity IDENTITY [flags]")
+		fmt.Fprintln(fs.Output(), "Usage: rtcping livekit-token --room ROOM --identity IDENTITY [flags]")
 		fmt.Fprintln(fs.Output())
 		fmt.Fprintln(fs.Output(), "Mints a LiveKit access token scoped to one room for publishing or subscribing.")
 		fmt.Fprintln(fs.Output())
@@ -244,39 +244,39 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		return 2
 	}
 	if fs.NArg() > 0 {
-		fmt.Fprintf(stderr, "rtccheck: unexpected argument %q\n", fs.Arg(0))
+		fmt.Fprintf(stderr, "rtcping: unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
 	if *showVer {
-		fmt.Fprintf(stdout, "rtccheck %s\n", version)
+		fmt.Fprintf(stdout, "rtcping %s\n", version)
 		return 0
 	}
 	if *room == "" {
-		fmt.Fprintln(stderr, "rtccheck: --room is required")
+		fmt.Fprintln(stderr, "rtcping: --room is required")
 		return 2
 	}
 	if *identity == "" {
-		fmt.Fprintln(stderr, "rtccheck: --identity is required")
+		fmt.Fprintln(stderr, "rtcping: --identity is required")
 		return 2
 	}
 	if *role != token.RolePublish && *role != token.RoleSubscribe {
-		fmt.Fprintln(stderr, "rtccheck: --role must be publish or subscribe")
+		fmt.Fprintln(stderr, "rtcping: --role must be publish or subscribe")
 		return 2
 	}
 	if *validFor <= 0 {
-		fmt.Fprintln(stderr, "rtccheck: --valid-for must be greater than zero")
+		fmt.Fprintln(stderr, "rtcping: --valid-for must be greater than zero")
 		return 2
 	}
 	if *validFor > token.MaxValidFor {
-		fmt.Fprintf(stderr, "rtccheck: --valid-for must not exceed %s\n", token.MaxValidFor)
+		fmt.Fprintf(stderr, "rtcping: --valid-for must not exceed %s\n", token.MaxValidFor)
 		return 2
 	}
 	if *apiKey == "" {
-		fmt.Fprintln(stderr, "rtccheck: --api-key or LIVEKIT_API_KEY is required")
+		fmt.Fprintln(stderr, "rtcping: --api-key or LIVEKIT_API_KEY is required")
 		return 2
 	}
 	if apiSecret == "" {
-		fmt.Fprintln(stderr, "rtccheck: LIVEKIT_API_SECRET is required")
+		fmt.Fprintln(stderr, "rtcping: LIVEKIT_API_SECRET is required")
 		return 2
 	}
 
@@ -289,7 +289,7 @@ func runLiveKitToken(args []string, stdout, stderr io.Writer) int {
 		ValidFor:  *validFor,
 	})
 	if err != nil {
-		fmt.Fprintf(stderr, "rtccheck: %v\n", err)
+		fmt.Fprintf(stderr, "rtcping: %v\n", err)
 		return 1
 	}
 	fmt.Fprintln(stdout, accessToken)
@@ -327,7 +327,7 @@ func outputReport(report probe.Report, asJSON bool, stdout, stderr io.Writer) in
 		encoder := json.NewEncoder(stdout)
 		encoder.SetIndent("", "  ")
 		if err := encoder.Encode(report); err != nil {
-			fmt.Fprintf(stderr, "rtccheck: write report: %v\n", err)
+			fmt.Fprintf(stderr, "rtcping: write report: %v\n", err)
 			return 1
 		}
 	} else {
@@ -344,7 +344,7 @@ func printReport(out io.Writer, report probe.Report) {
 	if mode == "" {
 		mode = "loopback"
 	}
-	fmt.Fprintf(out, "rtccheck %s\n", mode)
+	fmt.Fprintf(out, "rtcping %s\n", mode)
 	if report.Target != "" {
 		fmt.Fprintf(out, "target: %s\n", report.Target)
 	}

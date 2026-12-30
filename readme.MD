@@ -1,22 +1,22 @@
-# rtccheck
+# rtcping
 
 A small WebRTC diagnostics CLI I built for fun as an experiment. It checks media delivery between two local Pion peers and against a LiveKit room, reporting connection time, candidate pair, packets, loss, bitrate, jitter, RTT, and codecs.
 
 ## How to use
 
 ```sh
-go build -o rtccheck .
-./rtccheck
-./rtccheck livekit --url URL --token "$TOKEN"
-./rtccheck livekit-subscribe --url URL --token "$TOKEN"
-./rtccheck livekit-token --room ROOM --identity ID --role publish|subscribe
+go build -o rtcping .
+./rtcping
+./rtcping livekit --url URL --token "$TOKEN"
+./rtcping livekit-subscribe --url URL --token "$TOKEN"
+./rtcping livekit-token --room ROOM --identity ID --role publish|subscribe
 ```
 
-Requires Go 1.26+. For more commands and flags, run `./rtccheck --help`.
+Requires Go 1.26+. For more commands and flags, run `./rtcping --help`.
 
 ## How it works
 
-![rtccheck architecture](./diagram.svg)
+![rtcping architecture](./diagram.svg)
 
 Loopback creates two peer connections in one process, exchanges SDP and ICE, then sends synthetic VP8 video and Opus audio over SRTP while reading RTCP reports. The impairment flags drop, delay, jitter, or throttle outgoing RTP on that local link.
 
@@ -24,7 +24,7 @@ Loopback creates two peer connections in one process, exchanges SDP and ICE, the
 
 `livekit-subscribe` joins with auto-subscribe, waits for remote tracks, and reports the media it receives using WebRTC inbound stats. It requires a `subscribe` token.
 
-An opt-in publisher-to-subscriber integration test is available with a running LiveKit server. Set `RTCCHECK_LIVEKIT_URL`, `RTCCHECK_LIVEKIT_API_KEY`, and `RTCCHECK_LIVEKIT_API_SECRET`, then run `go test ./internal/probe -run TestLiveKitEndToEnd -count=1`.
+An opt-in publisher-to-subscriber integration test is available with a running LiveKit server. Set `RTCPING_LIVEKIT_URL`, `RTCPING_LIVEKIT_API_KEY`, and `RTCPING_LIVEKIT_API_SECRET`, then run `go test ./internal/probe -run TestLiveKitEndToEnd -count=1`.
 
 LiveKit URLs must use `wss://`; `ws://` is accepted only for localhost or a loopback IP during local development. Token generation reads the API secret from `LIVEKIT_API_SECRET`; generated JWTs are printed to stdout, so avoid logging or recording that output. Token lifetime is limited to 24 hours.
 
